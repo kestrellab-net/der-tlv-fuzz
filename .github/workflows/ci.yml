@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-fuzz-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang and CMake
+        run: sudo apt-get update && sudo apt-get install -y clang cmake
+      - name: Build and run ASan/UBSan unit tests
+        run: |
+          cmake -B build -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_LIBFUZZER=ON
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: Run 10-second libFuzzer smoke check
+        run: ./build/der_tlv_fuzz -max_total_time=10 -max_len=1024
