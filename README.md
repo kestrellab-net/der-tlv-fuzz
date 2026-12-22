@@ -1,18 +1,18 @@
 # der-tlv-fuzz
 
-Structure-aware DER / ASN.1 TLV grammar fuzzing harness and hardened C99 reference decoder accompanying Kestrel Lab technical note [KSL-2026-02](https://kestrellab.net/research#ksl-2026-02).
+Structure-aware DER / ASN.1 TLV grammar fuzzing harness and minimal hardened C99 TLV framing reference decoder accompanying Kestrel Lab technical note [KSL-2026-02](https://kestrellab.net/research#ksl-2026-02).
 
 ## Overview
 
-Unstructured byte-level mutation fuzzers spend the majority of execution cycles triggering early rejection on outer ASN.1 tag-length-value (TLV) length headers before reaching nested extension decoders. `der-tlv-fuzz` provides:
+Unstructured byte-level mutation fuzzers frequently invalidate outer ASN.1 tag-length-value (TLV) framing headers before reaching nested constructed elements. `der-tlv-fuzz` provides:
 
-- A **C++20 `FuzzedDataProvider` TLV generator & libFuzzer entry point** (`src/der_tlv_fuzz.cc`) that maintains coherent outer DER framing while injecting targeted non-canonical edge cases (indefinite `0x80` lengths, non-minimal long-form lengths, truncated slices, and deep constructed nesting).
-- A **minimal hardened C99 DER decoder** (`src/reference_decoder.c`, `include/reference_decoder.h`) demonstrating remaining-byte bounds checks (`len <= rem`), strict canonical DER enforcement, and bounded recursion depth (`KSL_DER_MAX_DEPTH = 16`).
-- A standalone **ASan/UBSan unit & regression test suite** (`tests/test_decoder.cc`).
+- A **C++20 `FuzzedDataProvider` TLV generator & libFuzzer entry point** (`src/der_tlv_fuzz.cc`) that keeps the root `0x30` (`SEQUENCE`) envelope length synchronised while injecting targeted non-canonical edge cases (indefinite `0x80` lengths, overlong zero-padded lengths, truncated slices, and deep constructed nesting) into inner nodes.
+- A **minimal hardened C99 TLV framing & depth reference decoder** (`src/reference_decoder.c`, `include/reference_decoder.h`) demonstrating remaining-byte bounds checks (`val_len <= rem - hdr`), canonical definite-length enforcement, and bounded recursion depth (`KSL_DER_MAX_DEPTH = 16`). Note: `target_x509_parse` is an illustrative framing/length/nesting validator rather than a full RFC 5280 semantic X.509 certificate parser.
+- A standalone **ASan/UBSan (`-fno-sanitize-recover=all`) unit test suite** (`tests/test_decoder.cc`, 7 targeted boundary cases) plus Clang `fuzzer-no-link` coverage instrumentation on `reference_decoder.c` for libFuzzer smoke runs.
 
 ## Building & Testing
 
-### Standalone Unit & Corpus Smoke Suite (GCC / Clang)
+### Standalone Unit Suite (GCC / Clang)
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
